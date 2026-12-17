@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajedrez para dos</title>
+<meta name="claude:search" content="Juego de ajedrez para dos jugadores en el mismo dispositivo. Se juega tocando las piezas sobre el tablero, con reglas completas: enroque, captura al paso, coronación, jaque mate y tablas. Incluye deshacer, girar el tablero y lista de jugadas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3efe6;--ink:#2a2118;--mute:#7a6c5a;--panel:#e8e1d3;--line:#cfc4af;--btn:#2a2118;--btnink:#f3efe6;--lt:#ecd9b0;--dk:#a8794a;--hl:rgba(246,214,60,.55);--dot:rgba(30,24,16,.28);--chk:rgba(214,48,40,.7);--sel:rgba(80,160,90,.6);
+box-sizing:border-box;padding:env(safe-area-inset-top,0px) 12px env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17130e;--ink:#eee4d1;--mute:#a39680;--panel:#241e16;--line:#3a3124;--btn:#eee4d1;--btnink:#17130e;--lt:#d9c08d;--dk:#8a5f38}}
+:root[data-theme="dark"]{--bg:#17130e;--ink:#eee4d1;--mute:#a39680;--panel:#241e16;--line:#3a3124;--btn:#eee4d1;--btnink:#17130e;--lt:#d9c08d;--dk:#8a5f38}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;display:flex;justify-content:center}
+main{width:100%;max-width:560px;padding:14px 0 24px}
+h1{font-size:1.4rem;margin:0 0 10px;font-weight:700;letter-spacing:.01em}
+.status{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:1.05rem;margin-bottom:8px}
+.dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);flex:none}
+.dot.w{background:#fff}.dot.b{background:#111}
+.cap{min-height:1.7rem;font-size:1.25rem;line-height:1.3;color:var(--mute);padding:0 4px;letter-spacing:.02em}
+.cap .w{color:#fff;text-shadow:0 0 1px #000,0 0 1px #000,0 0 2px #000}.cap .b{color:#111;text-shadow:0 0 1px #fff}
+#wrap{container-type:inline-size;width:100%}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border:3px solid var(--ink);border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sq.l{background:var(--lt)}.sq.d{background:var(--dk)}
+.sq::after{content:"";position:absolute;inset:0;pointer-events:none}
+.sq.last::after{background:var(--hl)}
+.sq.sel::after{background:var(--sel)}
+.sq.chk::after{background:radial-gradient(circle,var(--chk) 20%,transparent 75%)}
+.sq.mv::after{background:radial-gradient(circle,var(--dot) 17%,transparent 19%)}
+.sq.cp::after{background:radial-gradient(circle,transparent 60%,var(--dot) 62%)}
+.pc{font-size:10.4cqw;line-height:1;z-index:1;font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",serif}
+.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,0 1px 1px #000}
+.pc.b{color:#14100b;text-shadow:0 0 1px rgba(255,255,255,.5)}
+.co{position:absolute;font-size:2.3cqw;font-family:system-ui,sans-serif;font-weight:600;opacity:.75;z-index:2;pointer-events:none}
+.co.f{right:3%;bottom:2%}.co.r{left:4%;top:2%}
+.l .co{color:var(--dk)}.d .co{color:var(--lt)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{font:inherit;font-size:.95rem;padding:9px 14px;border-radius:6px;border:1px solid var(--btn);background:var(--btn);color:var(--btnink);cursor:pointer}
+button.sec{background:transparent;color:var(--ink)}
+button:focus-visible,.sq:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+label{display:flex;align-items:center;gap:6px;font-size:.95rem;padding:0 4px}
+.log{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-height:150px;overflow-y:auto;font-size:.95rem;line-height:1.7}
+.log span{display:inline-block;min-width:92px}.log b{color:var(--mute);font-weight:400;margin-right:4px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20}
+#ov.on{display:flex}
+#ov div{background:var(--bg);border-radius:10px;padding:16px;text-align:center}
+#ov p{margin:0 0 10px}
+#ov button{font-size:2.6rem;padding:4px 14px;margin:3px;background:#b58863;border-color:#b58863}
+</style>
+</head>
+<body>
+<main>
+<h1>Ajedrez para dos</h1>
+<div class="status"><span class="dot w" id="dot"></span><span id="st"></span></div>
+<div class="cap" id="capB"></div>
+<div id="wrap"><div id="board"></div></div>
+<div class="cap" id="capW"></div>
+<div class="bar">
+<button id="undo" class="sec">Deshacer</button>
+<button id="flip" class="sec">Girar tablero</button>
+<button id="new">Nueva partida</button>
+<label><input type="checkbox" id="auto"> Girar en cada turno</label>
+</div>
+<div class="log" id="log">Aún no hay jugadas.</div>
+</main>
+<div id="ov"><div><p>Elige la pieza para coronar</p><span id="pp"></span></div></div>
+<script>
+const G={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟\uFE0E'};
+const NN=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const KD=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+const DG=[[-1,-1],[-1,1],[1,-1],[1,1]],OR=[[-1,0],[1,0],[0,-1],[0,1]];
+const on=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+const nm=i=>'abcdefgh'[i&7]+(8-(i>>3));
+function init(){const b=Array(64).fill(null),k='RNBQKBNR';
+for(let c=0;c<8;c++){b[c]='b'+k[c];b[8+c]='bP';b[48+c]='wP';b[56+c]='w'+k[c];}
+return{b,turn:'w',cr:{wK:1,wQ:1,bK:1,bQ:1},ep:-1,last:null,note:'',check:false,over:null};}
+function attacked(b,sq,by){const r=sq>>3,c=sq&7,pr=by==='w'?r+1:r-1;
+for(const dc of[-1,1])if(on(pr,c+dc)&&b[pr*8+c+dc]===by+'P')return true;
+for(const[dr,dc]of NN)if(on(r+dr,c+dc)&&b[(r+dr)*8+c+dc]===by+'N')return true;
+for(const[dr,dc]of KD)if(on(r+dr,c+dc)&&b[(r+dr)*8+c+dc]===by+'K')return true;
+for(const[ds,t]of[[DG,'B'],[OR,'R']])for(const[dr,dc]of ds){let rr=r+dr,cc=c+dc;
+while(on(rr,cc)){const p=b[rr*8+cc];if(p){if(p[0]===by&&(p[1]===t||p[1]==='Q'))return true;break;}rr+=dr;cc+=dc;}}
+return false;}
+function pseudo(s,i){const b=s.b,p=b[i],col=p[0],t=p[1],r=i>>3,c=i&7,out=[],en=col==='w'?'b':'w';
+const add=(to,f)=>out.push({from:i,to,...f});
+if(t==='P'){const d=col==='w'?-1:1,sr=col==='w'?6:1,pr=col==='w'?0:7;
+const push=(to,f={})=>{if(to>>3===pr)for(const q of'QRBN')add(to,{...f,promo:q});else add(to,f);};
+if(!b[i+d*8]){push(i+d*8);if(r===sr&&!b[i+d*16])add(i+d*16,{dbl:1});}
+for(const dc of[-1,1]){if(c+dc<0||c+dc>7)continue;const to=(r+d)*8+c+dc;
+if(b[to]&&b[to][0]===en)push(to);else if(to===s.ep)add(to,{ep:1});}
+}else if(t==='N'||t==='K'){
+for(const[dr,dc]of t==='N'?NN:KD){if(!on(r+dr,c+dc))continue;const to=(r+dr)*8+c+dc;if(!b[to]||b[to][0]===en)add(to,{});}
+if(t==='K'){const h=col==='w'?60:4;if(i===h&&!attacked(b,i,en)){
+if(s.cr[col+'K']&&!b[h+1]&&!b[h+2]&&b[h+3]===col+'R'&&!attacked(b,h+1,en)&&!attacked(b,h+2,en))add(h+2,{castle:'K'});
+if(s.cr[col+'Q']&&!b[h-1]&&!b[h-2]&&!b[h-3]&&b[h-4]===col+'R'&&!attacked(b,h-1,en)&&!attacked(b,h-2,en))add(h-2,{castle:'Q'});}}
+}else{const ds=t==='B'?DG:t==='R'?OR:DG.concat(OR);
+for(const[dr,dc]of ds){let rr=r+dr,cc=c+dc;while(on(rr,cc)){const to=rr*8+cc,q=b[to];
+if(!q)add(to,{});else{if(q[0]===en)add(to,{});break;}rr+=dr;cc+=dc;}}}
+return out;}
+function apply(s,m){const b=s.b.slice(),p=b[m.from],col=p[0];
+b[m.to]=m.promo?col+m.promo:p;b[m.from]=null;
+if(m.ep)b[(m.from>>3)*8+(m.to&7)]=null;
+if(m.castle){const h=m.from;if(m.castle==='K'){b[h+1]=b[h+3];b[h+3]=null;}else{b[h-1]=b[h-4];b[h-4]=null;}}
+const cr={...s.cr};if(p[1]==='K')cr[col+'K']=cr[col+'Q']=0;
+for(const q of[m.from,m.to]){if(q===63)cr.wK=0;if(q===56)cr.wQ=0;if(q===7)cr.bK=0;if(q===0)cr.bQ=0;}
+return{b,turn:col==='w'?'b':'w',cr,ep:m.dbl?(m.from+m.to)/2:-1,last:m};}
+function legal(s,i){const p=s.b[i];if(!p||p[0]!==s.turn)return[];
+return pseudo(s,i).filter(m=>{const n=apply(s,m);return!attacked(n.b,n.b.indexOf(p[0]+'K'),p[0]==='w'?'b':'w');});}
+function anyLegal(s){for(let i=0;i<64;i++)if(legal(s,i).length)return true;return false;}
+function insufficient(b){const ps=b.filter(x=>x&&x[1]!=='K');
+if(!ps.length)return true;return ps.length===1&&(ps[0][1]==='N'||ps[0][1]==='B');}
+let hist=[init()],sel=null,moves=[],flipped=false,pend=null;
+const cur=()=>hist[hist.length-1];
+function doMove(m){const s=cur(),p=s.b[m.from],cap=s.b[m.to]||m.ep;
+const n=apply(s,m);
+let note=m.castle?(m.castle==='K'?'O-O':'O-O-O'):(p[1]==='P'?'':p[1])+nm(m.from)+(cap?'x':'-')+nm(m.to)+(m.promo?'='+m.promo:'');
+const opp=n.turn,kc=n.b.indexOf(opp+'K');
+n.check=attacked(n.b,kc,opp==='w'?'b':'w');
+const any=anyLegal(n);
+n.over=!any?(n.check?'mate':'stalemate'):insufficient(n.b)?'material':null;
+n.note=note+(n.over==='mate'?'#':n.check?'+':'');
+hist.push(n);sel=null;moves=[];
+if(document.getElementById('auto').checked)flipped=n.turn==='b';
+render();}
+function click(i){const s=cur();if(s.over||pend)return;
+if(sel!==null){const ms=moves.filter(m=>m.to===i);
+if(ms.length){if(ms[0].promo){pend=ms;showPromo(s.turn);return;}doMove(ms[0]);return;}}
+const p=s.b[i];
+if(p&&p[0]===s.turn&&i!==sel){sel=i;moves=legal(s,i);}else{sel=null;moves=[];}
+render();}
+function showPromo(col){const pp=document.getElementById('pp');pp.innerHTML='';
+for(const q of'QRBN'){const bt=document.createElement('button');bt.textContent=G[q];
+bt.style.color=col==='w'?'#fff':'#111';bt.setAttribute('aria-label',{Q:'Dama',R:'Torre',B:'Alfil',N:'Caballo'}[q]);
+bt.onclick=()=>{const m=pend.find(x=>x.promo===q);pend=null;document.getElementById('ov').classList.remove('on');doMove(m);};
+pp.appendChild(bt);}
+document.getElementById('ov').classList.add('on');}
+function render(){const s=cur(),bd=document.getElementById('board');bd.innerHTML='';
+const kc=s.check?s.b.indexOf(s.turn+'K'):-1;
+for(let v=0;v<64;v++){const i=flipped?63-v:v,r=i>>3,c=i&7;
+const d=document.createElement('div');let cl='sq '+((r+c)%2?'d':'l');
+if(s.last&&(s.last.from===i||s.last.to===i))cl+=' last';
+if(i===kc)cl+=' chk';
+if(i===sel)cl+=' sel';
+const mv=moves.find(m=>m.to===i);
+if(mv)cl+=(s.b[i]||mv.ep)?' cp':' mv';
+d.className=cl;d.onclick=()=>click(i);
+const p=s.b[i];
+if(p){const e=document.createElement('span');e.className='pc '+p[0];e.textContent=G[p[1]];d.appendChild(e);}
+if(v%8===0){const e=document.createElement('span');e.className='co r';e.textContent=8-r;d.appendChild(e);}
+if(v>55){const e=document.createElement('span');e.className='co f';e.textContent='abcdefgh'[c];d.appendChild(e);}
+bd.appendChild(d);}
+const W=s.turn==='w'?'Blancas':'Negras',O=s.turn==='w'?'Negras':'Blancas';
+let t;
+if(s.over==='mate')t='Jaque mate. Ganan las '+O+'.';
+else if(s.over==='stalemate')t='Tablas por rey ahogado.';
+else if(s.over==='material')t='Tablas por material insuficiente.';
+else t='Juegan las '+W+(s.check?' · ¡Jaque!':'');
+document.getElementById('st').textContent=t;
+document.getElementById('dot').className='dot '+(s.over?(s.over==='mate'?(s.turn==='w'?'b':'w'):'w'):s.turn);
+const start={P:8,N:2,B:2,R:2,Q:1},lost={w:'',b:''};
+for(const col of'wb')for(const k of'QRBNP'){const n=s.b.filter(x=>x===col+k).length;
+lost[col]+=(`<span class="${col}">${G[k]}</span>`).repeat(Math.max(0,start[k]-n));}
+document.getElementById('capW').innerHTML=lost.b;
+document.getElementById('capB').innerHTML=lost.w;
+const lg=document.getElementById('log');
+if(hist.length<2)lg.textContent='Aún no hay jugadas.';
+else{let h='';for(let k=1;k<hist.length;k+=2){h+=`<span><b>${(k+1)/2}.</b>${hist[k].note}</span><span>${hist[k+1]?hist[k+1].note:''}</span> `;}
+lg.innerHTML=h;lg.scrollTop=lg.scrollHeight;}
+document.getElementById('undo').disabled=hist.length<2;}
+document.getElementById('undo').onclick=()=>{if(hist.length>1){hist.pop();sel=null;moves=[];
+if(document.getElementById('auto').checked)flipped=cur().turn==='b';render();}};
+document.getElementById('flip').onclick=()=>{flipped=!flipped;render();};
+document.getElementById('new').onclick=()=>{hist=[init()];sel=null;moves=[];pend=null;flipped=false;render();};
+document.getElementById('auto').onchange=e=>{flipped=e.target.checked&&cur().turn==='b';render();};
+render();
+</script>
+</body>
+</html>
